@@ -414,6 +414,10 @@ fieldset{border:0;padding:0;margin:0}
 .fmitem:hover:not([disabled]),.fmitem:focus-visible{background:var(--accent-soft);outline:none}
 .fmitem[disabled]{color:var(--muted);cursor:default;opacity:.6}
 .fmsep{height:1px;background:var(--line);margin:4px 0}
+.ptable.gtable{width:100%}
+.ptable.gtable td.gact{text-align:right;white-space:nowrap;width:1%}
+.ptable.gtable tbody tr{cursor:default}
+.ptable.gtable tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 </style>
 </head>
 <body>
@@ -1416,14 +1420,19 @@ function confirmDelete(title,msg,label,fn){
 
 /* ---------- actions ---------- */
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target&&e.target.matches&&e.target.matches("th[data-action=detail]")){e.preventDefault();toggleDetailCols()}});
-document.addEventListener("mousedown",e=>{if((e.shiftKey||e.ctrlKey||e.metaKey||e.detail>1)&&e.target.closest&&e.target.closest("tr[data-rid]"))e.preventDefault()});
+document.addEventListener("mousedown",e=>{if((e.shiftKey||e.ctrlKey||e.metaKey||e.detail>1)&&e.target.closest&&e.target.closest("tr[data-rid],tr[data-ssopen]"))e.preventDefault()});
 document.addEventListener("dblclick",e=>{
-  const tr=e.target.closest&&e.target.closest("tr[data-rowopen]");if(!tr)return;
+  const tr=e.target.closest&&e.target.closest("tr[data-rowopen],tr[data-ssopen]");if(!tr)return;
   if(e.target.closest("button,a,input,select,textarea,label"))return;
   const sel=window.getSelection&&window.getSelection();if(sel&&sel.removeAllRanges)sel.removeAllRanges();
+  if(tr.dataset.ssopen){const ss=S.savedSearches[tr.dataset.ssopen];if(ss)openSavedSearch(ss);return}
   go(tr.dataset.rowopen);
 });
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target&&e.target.matches&&e.target.matches("tr[data-rowopen]")){e.preventDefault();go(e.target.dataset.rowopen)}});
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Enter"||!e.target||!e.target.matches)return;
+  if(e.target.matches("tr[data-rowopen]")){e.preventDefault();go(e.target.dataset.rowopen)}
+  else if(e.target.matches("tr[data-ssopen]")){e.preventDefault();const ss=S.savedSearches[e.target.dataset.ssopen];if(ss)openSavedSearch(ss)}
+});
 document.addEventListener("click",async e=>{
   if((S.sel||S.pop)&&!$("detail").hidden&&!e.target.closest("#detail,#dlg,tr[data-rid],[data-open],[data-nav],[data-action],[data-sortkey],input,select,textarea,label,a,button,#adv,[data-co]")){go(S.view);return}
   if(multiClick(e))return;
@@ -2127,10 +2136,10 @@ function renderGroupsList(L){
   if(!list.length){L.innerHTML='<div class="empty"><h3>No matches</h3></div>';return}
   const rows=list.map(ss=>{
     const live=ss.mode==="live",c=live?liveCount(ss):(ss.ids?ss.ids.length:ss.count),crit=describeCriteria({...ss});
-    return'<tr aria-selected="'+(!!S.active&&S.active.id===ss.id)+'"><td><button type="button" class="linkbtn" data-action="ss-open" data-id="'+esc(ss.id)+'">'+esc(ss.name)+'</button></td><td><span class="mtag '+(live?"live":"stat")+'">'+(live?"Live":"Static")+"</span></td><td>"+esc(VIEW_LABEL[ss.view]||ss.view)+'</td><td title="'+esc(crit)+'">'+esc(crit)+'</td><td class="r num">'+(c==null?"":c.toLocaleString("en-US"))+'</td><td class="num">'+esc(fmtDate(new Date(ss.updatedAt||ss.createdAt||0).toISOString().slice(0,10)))+'</td><td style="white-space:nowrap"><button type="button" class="btn small" data-action="ss-open" data-id="'+esc(ss.id)+'">Open</button>'+
-      (S.canWrite?' <button type="button" class="btn small" data-action="ss-rename" data-id="'+esc(ss.id)+'">Rename</button> <button type="button" class="btn small danger" data-action="ss-delete" data-id="'+esc(ss.id)+'">Delete</button>':"")+"</td></tr>";
+    return'<tr data-ssopen="'+esc(ss.id)+'" tabindex="0" aria-selected="'+(!!S.active&&S.active.id===ss.id)+'"><td><strong>'+esc(ss.name)+'</strong></td><td><span class="mtag '+(live?"live":"stat")+'">'+(live?"Live":"Static")+"</span></td><td>"+esc(VIEW_LABEL[ss.view]||ss.view)+'</td><td title="'+esc(crit)+'">'+esc(crit)+'</td><td class="r num">'+(c==null?"":c.toLocaleString("en-US"))+'</td><td class="num">'+esc(fmtDate(new Date(ss.updatedAt||ss.createdAt||0).toISOString().slice(0,10)))+'</td><td class="gact">'+
+      (S.canWrite?'<button type="button" class="btn small" data-action="ss-rename" data-id="'+esc(ss.id)+'">Rename</button> <button type="button" class="btn small danger" data-action="ss-delete" data-id="'+esc(ss.id)+'">Delete</button>':"")+"</td></tr>";
   }).join("");
-  L.innerHTML='<div class="tablewrap"><table class="ptable"><thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Page</th><th scope="col">Search</th><th scope="col" class="r">Results</th><th scope="col">Saved</th><th scope="col"></th></tr></thead><tbody>'+rows+"</tbody></table></div>";
+  L.innerHTML='<div class="tablewrap"><table class="ptable gtable"><thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Page</th><th scope="col">Search</th><th scope="col" class="r">Results</th><th scope="col">Saved</th><th scope="col"></th></tr></thead><tbody>'+rows+"</tbody></table></div>";
 }
 /* ---------- ADD: one popup with PROPERTY and CONTACT tabs ---------- */
 let addKind="",addDraft={};
